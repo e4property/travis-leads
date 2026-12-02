@@ -675,6 +675,53 @@ def normalize_address_for_tcad(addr):
     return " ".join(tokens)
 
 
+_TCAD_SUFFIXES = {"DRIVE","DR","LANE","LN","ROAD","RD","BOULEVARD","BLVD","STREET","ST","AVENUE","AVE","COURT","CT","CIRCLE","CIR",
+    "PARKWAY","PKWY","TRAIL","TRL","PLACE","PL","TERRACE","TER","CROSSING","XING","BEND","BND","COVE","CV","POINT","PT","HIGHWAY","HWY",
+    "SQUARE","SQ","VIEW","VW","GLEN","GLN","PASS","PS","LOOP","WAY","RUN","PATH","CREEK","CRK","MEADOW","MDW","MEADOWS","MDWS",
+    "HOLLOW","HOLW","VILLAGE","VLG","RIDGE","RDG","CANYON","CYN","HILL","HL","HILLS","HLS","FALLS","FLS","PARK","PK","SPRINGS","SPGS"}
+_TCAD_LEGAL_NOISE = {"LT","LOT","LTS","BLK","BLOCK","SEC","SECTION","PH","PHS","PHASE","PDV","UNIT","AMD","PLAT","SUBD","SUBDIVISION","ADDN",
+    "ADDITION","REV","REVISED","OF","THE","AND","NO","NCB","LOC","TX","AUSTIN","TEXAS"}
+
+
+def _tcad_by_num_street(addr):
+    """2026-12-02: the roll's situs_address has runs of spaces ('1308   BARRINGTON DR   78753'), so the old LIKE '%1308 BARRINGTON DR%'
+    missed most notices. Match on situs_num + situs_street instead; 36/46 previously-unmatched Travis addresses now resolve."""
+    t = re.findall(r"[A-Z0-9]+", (addr or "").upper())
+    if len(t) < 2 or not t[0].isdigit():
+        return None
+    core = t[1:]
+    if core and core[-1] in _TCAD_SUFFIXES:
+        core = core[:-1]
+    if not core:
+        return None
+    name = " ".join(core).replace("'", "''")
+    feats = tcad_query(f"situs_num = '{t[0]}' AND situs_street LIKE '{name}%'", limit=5)
+    ids = {f.get("PROP_ID") for f in feats}
+    return feats[0] if len(ids) == 1 else None
+
+
+def _tcad_by_legal(legal):
+    """When the notice carries only a legal description (no street address), match lot + block + subdivision words against the
+    parcel layer. Accepted only when exactly one parcel fits. 21/42 no-address Travis leads resolved in testing."""
+    u = re.sub(r"\bLOC\b.*$", "", (legal or "").upper()).strip()
+    m = re.search(r"\b(?:LT|LOT)S?\s+(\w+)", u)
+    if not m:
+        return None
+    lot = m.group(1).replace("'", "")
+    mb = re.search(r"\bBLK\s+(\w+)", u)
+    words = [w for w in re.findall(r"[A-Z]{3,}", u) if w not in _TCAD_LEGAL_NOISE]
+    if not words:
+        return None
+    cond = " AND ".join(f"legal_desc LIKE '%{w}%'" for w in words[:3])
+    feats = tcad_query(f"{cond} AND LOTS = '{lot}'", limit=20)
+    if mb:
+        blk = re.compile(r"\bBLK " + re.escape(mb.group(1)) + r"\b")
+        narrowed = [f for f in feats if blk.search(f.get("legal_desc") or "")]
+        feats = narrowed or feats
+    ids = {f.get("PROP_ID") for f in feats}
+    return feats[0] if len(ids) == 1 else None
+
+
 def enrich_from_tcad(rec):
     """
     Matches by situs address (parsed from the legal description) against
@@ -684,19 +731,38 @@ def enrich_from_tcad(rec):
     CLAUDE.md). Owner comes from the notice's own detail page (see
     fetch_real_owners); market value comes from fetch_tcad_property_value
     below, using this record's prop_id.
+    2026-12-02: also falls back to situs_num+situs_street, and (no address) to a legal-description match that fills the address.
     """
     addr = (rec.get("address") or "").strip()
-    if not addr:
+    a = None
+    if addr:
+        num = addr.split()[0] if addr.split() else ""
+        if num.isdigit():
+            query_addr = normalize_address_for_tcad(addr)
+            esc = query_addr.replace("'", "''")
+            feats = tcad_query(f"situs_address LIKE UPPER('%{esc}%')", limit=3)
+            a = feats[0] if feats else _tcad_by_num_street(addr)
+    elif rec.get("legal_desc"):
+        a = _tcad_by_legal(rec.get("legal_desc"))
+        if a:
+            situs = re.sub(r"\s+", " ", (a.get("situs_address") or "")).strip()
+            zip5 = (a.get("situs_zip") or "")[:5]
+            if zip5 and situs.endswith(zip5):
+                situs = situs[: -len(zip5)].strip()
+            city = (a.get("situs_city") or "").strip().title()
+            for c in ("BEE CAVE", "WEST LAKE HILLS", "SUNSET VALLEY", "ROLLINGWOOD", "LAKEWAY", "AUSTIN", "MANOR", "LEANDER", "PFLUGERVILLE",
+                      "ELGIN", "DEL VALLE", "CEDAR PARK", "BASTROP", "BUDA", "DRIPPING SPRINGS", "JONESTOWN", "LAGO VISTA", "VOLENTE",
+                      "SPICEWOOD", "MUSTANG RIDGE", "CREEDMOOR", "HUDSON BEND", "BRIARCLIFF", "POINT VENTURE", "WEBBERVILLE", "ROUND ROCK",
+                      "HUTTO", "GEORGETOWN", "KYLE", "SAN LEANNA"):
+                if situs.upper().endswith(" " + c):
+                    situs = situs[: -len(c)].strip(); city = city or c.title(); break
+            rec["address"] = situs
+            rec["zip"] = zip5
+            rec["enrich_source"] = "TCAD:legal-match (verify address)"
+            if not rec.get("city"):
+                rec["city"] = city or rec.get("city", "")
+    if not a:
         return
-    num = addr.split()[0] if addr.split() else ""
-    if not num.isdigit():
-        return
-    query_addr = normalize_address_for_tcad(addr)
-    esc = query_addr.replace("'", "''")
-    feats = tcad_query(f"situs_address LIKE UPPER('%{esc}%')", limit=3)
-    if not feats:
-        return
-    a = feats[0]
     rec["prop_id"]    = a.get("PROP_ID") or ""
     rec["legal_desc"] = rec.get("legal_desc") or a.get("legal_desc") or ""
     rec["_tcad_hyperlink"] = a.get("hyperlink") or ""
@@ -1176,8 +1242,8 @@ def main():
         enrich_targets = [
             r for r in (existing + all_new)
             if r["type"] in ("NOF", "APPT") and r.get("owner")
-            and r.get("address") and not r.get("prop_id")
-        ][:60]
+            and (r.get("address") or r.get("legal_desc")) and not r.get("prop_id")
+        ][:120]
         log.info(f"TCAD ArcGIS enrichment: {len(enrich_targets)} candidates")
         for r in enrich_targets:
             try:
