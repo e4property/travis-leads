@@ -4851,31 +4851,10 @@
     "equity_pct": "",
     "ltv_est": "",
     "stacked_liens": [],
-    "market_value": "297835",
-    "appraised_val": "297835",
+    "market_value": "",
+    "appraised_val": "",
     "assessed_val": "",
-    "value_history": [
-      {
-        "year": "2026",
-        "appraised": 297835
-      },
-      {
-        "year": "2025",
-        "appraised": 303648
-      },
-      {
-        "year": "2024",
-        "appraised": 384931
-      },
-      {
-        "year": "2023",
-        "appraised": 377223
-      },
-      {
-        "year": "2022",
-        "appraised": 374951
-      }
-    ],
+    "value_history": [],
     "deed_date": "",
     "prop_id": 247664,
     "owner_mail_addr": "",
