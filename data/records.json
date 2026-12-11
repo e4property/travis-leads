@@ -9657,7 +9657,7 @@
     "arv_fetched_at": "2026-12-04T16:11:07Z",
     "on_market": false,
     "on_market_status": "SOLD",
-    "on_market_checked_at": "2026-12-04T16:11:07Z",
+    "on_market_checked_at": "2026-12-11T21:07:51Z",
     "ce_case_id": "",
     "ce_status": "",
     "ce_priority": "",
@@ -9821,7 +9821,7 @@
     "arv_fetched_at": "2026-12-04T16:11:14Z",
     "on_market": false,
     "on_market_status": "SOLD",
-    "on_market_checked_at": "2026-12-04T16:11:14Z",
+    "on_market_checked_at": "2026-12-11T21:07:58Z",
     "ce_case_id": "",
     "ce_status": "",
     "ce_priority": "",
@@ -9903,7 +9903,7 @@
     "arv_fetched_at": "2026-12-04T16:11:16Z",
     "on_market": true,
     "on_market_status": "FOR_SALE",
-    "on_market_checked_at": "2026-12-04T16:11:16Z",
+    "on_market_checked_at": "2026-12-11T21:08:04Z",
     "ce_case_id": "",
     "ce_status": "",
     "ce_priority": "",
@@ -9985,7 +9985,7 @@
     "arv_fetched_at": "2026-12-04T20:34:59Z",
     "on_market": false,
     "on_market_status": "SOLD",
-    "on_market_checked_at": "2026-12-04T20:34:59Z",
+    "on_market_checked_at": "2026-12-11T21:08:09Z",
     "ce_case_id": "",
     "ce_status": "",
     "ce_priority": "",
@@ -10067,7 +10067,7 @@
     "arv_fetched_at": "2026-12-04T20:35:02Z",
     "on_market": false,
     "on_market_status": "SOLD",
-    "on_market_checked_at": "2026-12-04T20:35:02Z",
+    "on_market_checked_at": "2026-12-11T21:08:14Z",
     "ce_case_id": "",
     "ce_status": "",
     "ce_priority": "",
@@ -10149,7 +10149,7 @@
     "arv_fetched_at": "2026-12-04T20:35:05Z",
     "on_market": false,
     "on_market_status": "SOLD",
-    "on_market_checked_at": "2026-12-04T20:35:05Z",
+    "on_market_checked_at": "2026-12-11T21:08:19Z",
     "ce_case_id": "",
     "ce_status": "",
     "ce_priority": "",
@@ -11184,31 +11184,10 @@
     "equity_pct": "",
     "ltv_est": "",
     "stacked_liens": [],
-    "market_value": "331916",
-    "appraised_val": "331916",
+    "market_value": "",
+    "appraised_val": "",
     "assessed_val": "",
-    "value_history": [
-      {
-        "year": "2026",
-        "appraised": 331916
-      },
-      {
-        "year": "2025",
-        "appraised": 354249
-      },
-      {
-        "year": "2024",
-        "appraised": 406607
-      },
-      {
-        "year": "2023",
-        "appraised": 467568
-      },
-      {
-        "year": "2022",
-        "appraised": 478771
-      }
-    ],
+    "value_history": [],
     "deed_date": "",
     "prop_id": 273005,
     "owner_mail_addr": "",
@@ -11266,31 +11245,10 @@
     "equity_pct": "",
     "ltv_est": "",
     "stacked_liens": [],
-    "market_value": "314834",
-    "appraised_val": "314834",
+    "market_value": "",
+    "appraised_val": "",
     "assessed_val": "",
-    "value_history": [
-      {
-        "year": "2026",
-        "appraised": 314834
-      },
-      {
-        "year": "2025",
-        "appraised": 331017
-      },
-      {
-        "year": "2024",
-        "appraised": 347495
-      },
-      {
-        "year": "2023",
-        "appraised": 343789
-      },
-      {
-        "year": "2022",
-        "appraised": 297069
-      }
-    ],
+    "value_history": [],
     "deed_date": "",
     "prop_id": 296106,
     "owner_mail_addr": "",
@@ -11410,31 +11368,10 @@
     "equity_pct": "",
     "ltv_est": "",
     "stacked_liens": [],
-    "market_value": "276621",
-    "appraised_val": "276621",
+    "market_value": "",
+    "appraised_val": "",
     "assessed_val": "",
-    "value_history": [
-      {
-        "year": "2026",
-        "appraised": 276621
-      },
-      {
-        "year": "2025",
-        "appraised": 269333
-      },
-      {
-        "year": "2024",
-        "appraised": 297359
-      },
-      {
-        "year": "2023",
-        "appraised": 333012
-      },
-      {
-        "year": "2022",
-        "appraised": 322362
-      }
-    ],
+    "value_history": [],
     "deed_date": "",
     "prop_id": 897704,
     "owner_mail_addr": "",
@@ -11493,23 +11430,10 @@
     "equity_pct": "",
     "ltv_est": "",
     "stacked_liens": [],
-    "market_value": "502173",
-    "appraised_val": "502173",
+    "market_value": "",
+    "appraised_val": "",
     "assessed_val": "",
-    "value_history": [
-      {
-        "year": "2026",
-        "appraised": 502173
-      },
-      {
-        "year": "2025",
-        "appraised": 546268
-      },
-      {
-        "year": "2024",
-        "appraised": 575086
-      }
-    ],
+    "value_history": [],
     "deed_date": "",
     "prop_id": 978329,
     "owner_mail_addr": "",
@@ -11568,31 +11492,10 @@
     "equity_pct": "",
     "ltv_est": "",
     "stacked_liens": [],
-    "market_value": "712497",
-    "appraised_val": "712497",
+    "market_value": "",
+    "appraised_val": "",
     "assessed_val": "",
-    "value_history": [
-      {
-        "year": "2026",
-        "appraised": 712497
-      },
-      {
-        "year": "2025",
-        "appraised": 924134
-      },
-      {
-        "year": "2024",
-        "appraised": 895065
-      },
-      {
-        "year": "2023",
-        "appraised": 1089364
-      },
-      {
-        "year": "2022",
-        "appraised": 1049677
-      }
-    ],
+    "value_history": [],
     "deed_date": "",
     "prop_id": 161487,
     "owner_mail_addr": "",
