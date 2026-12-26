@@ -98,8 +98,8 @@ ON_MARKET_REFRESH_LIMIT = 15  # max already-checked leads to re-check per run
 DOC_TYPES = {
     "FORECLOSURE": "NOF",     # Notice of Substitute Trustee Sale
 }
+# APT SUB TR (pre-foreclosure) is back on, handled by scrape_appointments() below.
 _DISABLED_DOC_TYPES = {
-    "APT SUB TR":  "APPT",    # Appointment of Substitute Trustee (pre-fore signal)
     "LIS PEND":    "LP",      # Lis Pendens
     "AJ":          "JUD",     # Abstract of Judgment
     "FED TAX":     "LNFED",   # Federal tax lien
@@ -582,6 +582,92 @@ def scrape_tccsearch(known_docs, driver, doc_code, lead_type):
 
     log.info(f"  {doc_code}: {len(new_leads)} new leads")
     return new_leads
+
+
+# ── PRE-FORECLOSURE (appointment of substitute trustee) ──────────────
+# Turned back on 2026-12-25 at the user's request. Self-contained: runs AFTER the foreclosure scrape and
+# its enrichment, so it cannot take time or records away from them. The results list carries no homeowner,
+# so the property is matched on TCAD (address or lot/block) and the owner is read from the property page.
+APPT_DAYS  = 60   # only filings recorded in the last N days
+APPT_LIMIT = 80   # max new filings resolved per run
+APPT_ROW_RE = re.compile(
+    r"(20\d{8})\s+(\d{2}/\d{2}/\d{4})\s+APPT OF SUBSTITUTE TRUSTEE\s+\[R\]([^\n\t]*)\n\[E\][^\n\t]*(.*?)\b(?:Temp|Perm)\b",
+    re.DOTALL)
+APPT_OWNER_RE = re.compile(r"(?<!Secondary )Name:\s*\n+\s*([^\n]+?)\s*\n+\s*Secondary Name")
+APPT_STATE_CODE_RE = re.compile(r"State Code:\s*\n+\s*([A-Z]\d?)")
+
+
+def list_appointments(driver, known_docs):
+    cutoff = TODAY_NAIVE - timedelta(days=APPT_DAYS)
+    if not select_doc_type(driver, "APT SUB TR"):
+        log.warning("  appointments: checkbox not found, skipping")
+        return []
+    submit_search(driver)
+    found = []
+    for page in range(1, MAX_PAGES + 1):
+        if page > 1 and not goto_results_page(driver, page):
+            break
+        time.sleep(1)
+        text = driver.execute_script("return document.body.innerText;") or ""
+        rows = APPT_ROW_RE.findall(text)
+        if not rows:
+            break
+        recent = [r for r in rows if datetime.strptime(r[1], "%m/%d/%Y") >= cutoff]
+        for doc, filed, lender, legal in recent:
+            if doc not in known_docs:
+                found.append((doc, filed, lender.replace("(+)", "").strip().title(), " ".join(legal.split())))
+        if not recent:
+            break
+    return found
+
+
+def scrape_appointments(driver, known_docs, have_records):
+    accept_disclaimer(driver)
+    found = list_appointments(driver, known_docs)
+    log.info(f"Appointments: {len(found)} new filings in the last {APPT_DAYS} days")
+    have = {" ".join((r.get("address") or "").upper().split()[:2]) for r in have_records if r.get("address")}
+    out = []
+    for doc, filed, lender, legal in found[:APPT_LIMIT]:
+        try:
+            rec = new_record(doc, "APPT")
+            rec.update(date_filed=filed, lender=lender, legal_desc=legal)
+            addr, city, zipc = parse_address_from_legal(legal)
+            if addr:
+                rec.update(address=addr, city=city, zip=zipc)
+            elif not re.search(r"\b(?:LT|LOT)S?\s+\w+", legal.upper()):
+                continue
+            if "CONDO" in legal.upper() or _UNIT_KEYWORD_RE.search(rec["address"] or ""):
+                continue
+            enrich_from_tcad(rec)
+            key = " ".join((rec.get("address") or "").upper().split()[:2])
+            if not rec.get("prop_id") or not key or key in have:
+                continue
+            vals = fetch_tcad_property_value(driver, rec["prop_id"])
+            time.sleep(2)   # the owner block renders a moment after the values
+            text = driver.execute_script("return document.body.innerText;") or ""
+            code = APPT_STATE_CODE_RE.search(text)
+            if code and code.group(1)[0] in "BF":      # multi-family / commercial
+                continue
+            m = APPT_OWNER_RE.search(text)
+            if not m:
+                continue
+            rec["owner"] = m.group(1).title()
+            rec["appraised_val"] = vals["appraised_val"]
+            rec["market_value"] = vals["market_value"]
+            rec["value_history"] = vals["value_history"]
+            rec["flags"] = ["APPT", "PRE-FORE", "NEW"]
+            if str(rec.get("enrich_source", "")).startswith("TCAD:legal-match"):
+                rec["flags"].append("ADDRESS MATCHED BY LOT - VERIFY")
+            if re.search(r"\b(LLC|INC|LP|LTD|CORP)\b", m.group(1).upper()):
+                rec["flags"].append("COMPANY OWNED")
+                rec["is_entity"] = True
+            rec["score"] = 6
+            have.add(key)
+            out.append(rec)
+        except Exception as e:
+            log.debug(f"  appointment {doc} failed: {e}")
+    log.info(f"Appointments: {len(out)} leads added")
+    return out
 
 
 def days_until_sale(sale_date_str):
@@ -1262,6 +1348,12 @@ def main():
                 log.debug(f"TCAD value enrich error [{r.get('doc_number')}]: {e}")
             time.sleep(0.5)
         log.info(f"TCAD property-value enrichment: {value_filled}/{len(value_targets)} filled")
+
+        # Pre-foreclosure filings: last, and isolated, so foreclosure leads are never affected.
+        try:
+            all_new.extend(scrape_appointments(driver, known_docs, existing + all_new))
+        except Exception as e:
+            log.error(f"Appointment scrape error: {e}", exc_info=True)
     finally:
         try:
             driver.quit()
