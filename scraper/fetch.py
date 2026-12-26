@@ -651,6 +651,8 @@ def scrape_appointments(driver, known_docs, have_records):
             m = APPT_OWNER_RE.search(text)
             if not m:
                 continue
+            if re.search(r"\b(MUNICIPAL|MANAGEMENT DISTRICT|UTILITY DIST\w*|CITY OF|COUNTY OF|HOUSING AUTHORITY)\b", m.group(1).upper()):
+                continue                              # government owner, not a seller
             rec["owner"] = m.group(1).title()
             rec["appraised_val"] = vals["appraised_val"]
             rec["market_value"] = vals["market_value"]
