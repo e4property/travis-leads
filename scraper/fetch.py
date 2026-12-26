@@ -213,8 +213,8 @@ def new_record(doc_number, lead_type, source="tccsearch", run_ts=None):
 # ── TCCSEARCH.ORG SCRAPER ───────────────────────────────────────────────────
 RESULT_RE = re.compile(
     r"(\d{9})\s+(\d{2}/\d{2}/\d{4})\s+[A-Z][A-Z &/'.\-]+?\s+"
-    r"\[R\]\s*([^\n\[]+?)\s*\(\+\)\s*"
-    r"(?:\[E\]\s*(\d{2}/\d{2}/\d{4})\s*\(\+\)\s*)?"
+    r"\[R\]\s*([^\n\[]+?)(?:\s*\(\+\)\s*|[ \t]*\n\s*)"    # "(+)" only shows when there is a second name
+    r"(?:\[E\]\s*(\d{2}/\d{2}/\d{4})(?:\s*\(\+\))?\s*)?"
     r"(.+?)\s+(Temp|Perm)\b",
     re.DOTALL,
 )
@@ -456,6 +456,20 @@ def fetch_real_owners(driver, rows):
         rec["lender"]  = details["lender"]
 
 
+def fix_sale_year(filed, sale):
+    """The clerk index sometimes keeps the old year on a January sale (filed 11/2026, sale 01/05/2026).
+    A sale cannot be before its notice, so move such a date to the next year."""
+    try:
+        f = datetime.strptime(filed.strip(), "%m/%d/%Y")
+        s = datetime.strptime(sale.strip(), "%m/%d/%Y")
+        later = s.replace(year=s.year + 1)
+    except (ValueError, AttributeError):
+        return sale or ""
+    if s < f and 0 <= (later - f).days <= 120:
+        return later.strftime("%m/%d/%Y")
+    return sale.strip()
+
+
 def parse_results_page(driver, debug_label=""):
     from selenium.webdriver.common.by import By
     body_text = driver.find_element(By.TAG_NAME, "body").text
@@ -466,7 +480,7 @@ def parse_results_page(driver, debug_label=""):
             "doc_number":   doc_num.strip(),
             "date_filed":   filed.strip(),
             "owner":        name.strip().title(),
-            "sale_date":    sale_date.strip() if sale_date else "",
+            "sale_date":    fix_sale_year(filed, sale_date) if sale_date else "",
             "legal_desc":   legal.strip(),
             "status_index": status.strip(),
         })
