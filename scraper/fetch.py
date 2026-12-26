@@ -40,6 +40,7 @@ import urllib.parse
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from removed import drop_removed   # only drops leads the user asked to remove
 
 logging.basicConfig(
     level=logging.INFO,
@@ -1152,20 +1153,6 @@ def load_existing():
     return []
 
 
-def purge_past_auctions(records):
-    keep = []
-    purged = 0
-    for r in records:
-        if r.get("type") in ("NOF",) and r.get("sale_date"):
-            if auction_passed(r["sale_date"]) and not (r.get("dash_phone") or r.get("dash_has_phone") or r.get("ghl_pushed")):
-                purged += 1
-                continue
-        keep.append(r)
-    if purged:
-        log.info(f"Purged {purged} past-auction leads")
-    return keep
-
-
 def stack_liens(records):
     """
     Flag leads sharing the same owner+address across multiple doc types as
@@ -1297,17 +1284,8 @@ def main():
         all_records = refresh_on_market_status(all_records)
     except Exception as e:
         log.warning(f"On-market refresh error: {e}")
-    all_records = purge_past_auctions(all_records)
+    all_records = drop_removed(all_records)   # no date-based removal; see _purge_past_leads.py
     stack_liens(all_records)
-
-    before = len(all_records)
-    all_records = [
-        r for r in all_records
-        if r.get("type") in ("CE", "APPT")
-        or r.get("ghl_pushed") or r.get("dash_has_phone") or r.get("dash_phone")
-        or filed_within_window(r.get("date_filed", ""), SCRAPE_DAYS)
-    ]
-    log.info(f"{SCRAPE_DAYS}d filter: {before} -> {len(all_records)}")
 
     for r in all_records:
         r["score"] = score_record(r)
